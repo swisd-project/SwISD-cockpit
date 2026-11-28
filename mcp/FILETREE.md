@@ -1,5 +1,5 @@
 <!--
-- Path: 14_swisd-cockpit/mcp/FILETREE.md
+- Path: 12_SwISD-collection/SwISD-cockpit/mcp/FILETREE.md
 - Description: Target tree of swisd-cockpit — the single owner of all paths and module boundaries.
 - Input: The actual repository shape.
 - Output: The tree as it should look.
@@ -9,7 +9,7 @@
 # SwISD-Cockpit file tree
 
 ```
-14_swisd-cockpit/
+12_SwISD-collection/SwISD-cockpit/
 ├── src/
 │   ├── app.html / app.d.ts
 │   ├── hooks.server.ts

@@ -1,14 +1,14 @@
 <!--
-- Path: 14_swisd-cockpit/mcp/GOSPEL.md
+- Path: 12_SwISD-collection/SwISD-cockpit/mcp/GOSPEL.md
 - Description: Locked decisions and environment law for swisd-cockpit.
-- Input: Owner decisions, the codebase, and the shared SwISD laws in ../12_swisd-core/mcp/GOSPEL.md.
+- Input: Owner decisions, the codebase, and the shared SwISD laws in ../SwISD-core/mcp/GOSPEL.md.
 - Output: Domain-specific law; pointers to the canonical shared laws.
 - Provides: The law for this domain. Shared SwISD laws are pointed at, never copied.
 -->
 
 # SwISD-Cockpit gospel
 
-Shared SwISD laws (key format, ledger integrity, dependency direction, test harness, README style) live canonically in `../12_swisd-core/mcp/GOSPEL.md` (D-001…D-005). Pointers only:
+Shared SwISD laws (key format, ledger integrity, dependency direction, test harness, README style) live canonically in `../SwISD-core/mcp/GOSPEL.md` (D-001…D-005). Pointers only:
 
 - Keys in ledgers, ledger integrity, `LedgerCorruptError` — core gospel D-001/D-002.
 - Dependency direction: cockpit → network (→ core), never the reverse — core gospel D-003.

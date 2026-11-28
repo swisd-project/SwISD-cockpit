@@ -1,5 +1,5 @@
 <!--
-- Path: 14_swisd-cockpit/mcp/AGENTS.md
+- Path: 12_SwISD-collection/SwISD-cockpit/mcp/AGENTS.md
 - Description: Binder and entry point for the swisd-cockpit domain — document map, workflow, conflict and update policy per project-standard.md.
 - Input: The four supporting documents in this folder, project-standard.md (workspace root), the codebase.
 - Output: Orientation for any agent working in this domain.
@@ -10,7 +10,7 @@
 
 ## 1. Purpose and scope
 
-Governs `14_swisd-cockpit`: the SwISD operator UI (SvelteKit + Svelte 5, server endpoints, trust/keystone/load adapters, swarm topology view, theming). Does not govern `12_swisd-core` or `13_swisd-network`; SwISD-wide shared laws are owned by core's gospel — this domain points, never copies.
+Governs `SwISD-cockpit`: the SwISD operator UI (SvelteKit + Svelte 5, server endpoints, trust/keystone/load adapters, swarm topology view, theming). Does not govern `SwISD-core` or `SwISD-network`; SwISD-wide shared laws are owned by core's gospel — this domain points, never copies.
 
 ## 2. Project goal
 
@@ -20,12 +20,12 @@ SwISD-Cockpit is the human console over a SwISD swarm: keystone-bound login with
 
 | File | Domain | Read when |
 | --- | --- | --- |
-| `GOSPEL.md` | Domain decisions + pointers to the shared SwISD laws in 12_swisd-core/mcp/GOSPEL.md | Always first. |
+| `GOSPEL.md` | Domain decisions + pointers to the shared SwISD laws in 12_SwISD-collection/SwISD-core/mcp/GOSPEL.md | Always first. |
 | `GUIDE.md` | Architecture: stack, layout, conventions | Before adding or changing modules. |
 | `FILETREE.md` | Target tree: paths, module boundaries, naming | Before creating/moving files; diff after large changes. |
 | `BACKLOG.md` | Work: phases, tasks, state | Before starting any task; record state while working. |
 | `README.md` | Human-facing repo readme | On demand only. |
-| `../12_swisd-core/mcp/GOSPEL.md` | SwISD-wide law (keys, ledger integrity, dependency direction, test harness, README style) | Whenever a shared law matters. |
+| `../SwISD-core/mcp/GOSPEL.md` | SwISD-wide law (keys, ledger integrity, dependency direction, test harness, README style) | Whenever a shared law matters. |
 
 ## 4. AI workflow
 
@@ -51,9 +51,9 @@ After a major change, the agent proposes an update to the relevant document; the
 
 | Term | Canonical location |
 | --- | --- |
-| Ledger key format, ledger integrity | 12_swisd-core GOSPEL D-001/D-002 |
-| Dependency direction | 12_swisd-core GOSPEL D-003 |
-| Test harness, README style | 12_swisd-core GOSPEL D-004/D-005 |
+| Ledger key format, ledger integrity | SwISD-core GOSPEL D-001/D-002 |
+| Dependency direction | SwISD-core GOSPEL D-003 |
+| Test harness, README style | SwISD-core GOSPEL D-004/D-005 |
 | Login / session model | GOSPEL (login law); endpoints in FILETREE |
 | Layout conventions | GUIDE; paths in FILETREE |
 
