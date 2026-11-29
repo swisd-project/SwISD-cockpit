@@ -220,7 +220,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 		deliveryRoot
 	});
 
-	if (sessionLock.isLocked() && !event.url.pathname.startsWith('/api/session')) {
+	// Default-deny: only the session routes are reachable before setup (no password)
+	// or while locked. Everything else — API and pages — 401s until the session is open.
+	const isSessionRoute = event.url.pathname.startsWith('/api/session');
+	if (!isSessionRoute && (sessionLock.isLocked() || !sessionLock.hasPassword())) {
 		return new Response(JSON.stringify({ error: 'Session locked' }), {
 			status: 401,
 			headers: { 'Content-Type': 'application/json' }
