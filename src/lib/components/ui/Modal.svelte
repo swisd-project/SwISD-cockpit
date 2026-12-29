@@ -14,9 +14,13 @@
     onclose: () => void;
     children: import('svelte').Snippet;
     footer?: import('svelte').Snippet;
+    /** Optional override for the modal width; falls back to the CSS default (440px). */
+    width?: string;
+    /** Hide the title header (title + close X). Backdrop + Escape still close. */
+    hideHeader?: boolean;
   }
 
-  let { open, title, onclose, children, footer }: Props = $props();
+  let { open, title, onclose, children, footer, width, hideHeader }: Props = $props();
 
   function handleBackdropClick(e: MouseEvent) {
     // Ensure the click originated from the backdrop button itself
@@ -47,17 +51,20 @@
   <!-- The modal itself is non-interactive at the wrapper level -->
   <div
     class="modal"
+    style:width={width}
     role="dialog"
     aria-modal="true"
     aria-labelledby="modal-title"
     tabindex="-1"
   >
-    <div class="modal-head">
-      <h3 id="modal-title">{title}</h3>
-      <button class="btn btn--secondary btn--icon" onclick={onclose} aria-label="Close">
-        <Icon name="close" size="sm" />
-      </button>
-    </div>
+    {#if !hideHeader}
+      <div class="modal-head">
+        <h3 id="modal-title">{title}</h3>
+        <button class="btn btn--secondary btn--icon" onclick={onclose} aria-label="Close">
+          <Icon name="close" size="sm" />
+        </button>
+      </div>
+    {/if}
     <div class="modal-body">
       {@render children()}
     </div>
@@ -109,6 +116,12 @@
       z-index: 2;
       width: min(440px, 100%);
       background: var(--surface);
+      /* CHAMELEON (global): the modal is a --surface card, same as a Panel. The default
+         --field-bg is --surface, so a field inside would blend into the modal (invisible).
+         Drop the field to --bg for an inset well — identical to Panel.svelte's override, so
+         every TextField in any Modal now contrasts. This is the fix at the component, not
+         per-modal. */
+      --field-bg: var(--bg);
       border: 1px solid var(--border-strong);
       border-radius: var(--r-sm);
       box-shadow: var(--shadow-modal, 0 0 40px rgba(0, 0, 0, 0.3));

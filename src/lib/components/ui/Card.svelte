@@ -10,6 +10,7 @@
     expandable?: boolean;
     children: import('svelte').Snippet;
     footer?: import('svelte').Snippet;
+    action?: import('svelte').Snippet;
   }
 
   let {
@@ -18,6 +19,7 @@
     expandable = false,
     children,
     footer,
+    action,
   }: Props = $props();
 
   let expanded = $state(false);
@@ -30,22 +32,27 @@
 </script>
 
 <div class="card" class:expanded>
-  <button
-    class="card-head"
-    onclick={toggle}
-    aria-expanded={expanded}
-    disabled={!expandable}
-  >
-    <div class="card-title">
-      <strong>{title}</strong>
-      {#if subtitle}
-        <span class="card-subtitle mono">{subtitle}</span>
+  <div class="card-head-row">
+    <button
+      class="card-head"
+      onclick={toggle}
+      aria-expanded={expanded}
+      disabled={!expandable}
+    >
+      <div class="card-title">
+        <strong>{title}</strong>
+        {#if subtitle}
+          <span class="card-subtitle mono">{subtitle}</span>
+        {/if}
+      </div>
+      {#if expandable}
+        <span class="mi" class:rotated={expanded}>expand_more</span>
       {/if}
-    </div>
-    {#if expandable}
-      <span class="mi" class:rotated={expanded}>expand_more</span>
+    </button>
+    {#if action}
+      <div class="card-action">{@render action()}</div>
     {/if}
-  </button>
+  </div>
 
   <div class="card-body" class:hidden={!expanded && expandable}>
     {@render children()}
@@ -66,11 +73,16 @@
     overflow: hidden;
   }
 
+  .card-head-row {
+    display: flex;
+    align-items: stretch;
+  }
+
   .card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 100%;
+    flex: 1 1 auto;
     padding: var(--space-md) var(--space-lg);
     background: var(--surface-accent, var(--surface));
     border: none;
@@ -83,6 +95,10 @@
 
   .card-head:disabled {
     cursor: default;
+  }
+
+  .card-action:empty {
+    display: none;
   }
 
   .card-title {

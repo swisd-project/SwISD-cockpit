@@ -9,6 +9,9 @@
 
   let peers = $state<ObservabilityPeerInfo[]>([]);
   let isLoading = $state(true);
+  // The panel lights up (yellow) only when there is actually a peer awaiting a
+  // trust decision; otherwise it stays dimmed grey, not an alarm.
+  const hasPending = $derived(peers.length > 0);
 
   async function fetchPeers() {
     try {
@@ -43,9 +46,9 @@
   });
 </script>
 
-<div class="bg-slate-900 border border-yellow-600/50 rounded-xl p-6 shadow-lg">
-  <h3 class="text-lg font-semibold text-yellow-400 mb-4 flex items-center gap-2">
-    <span class="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+<div class="bg-slate-900 rounded-xl p-6 shadow-lg border {hasPending ? 'border-yellow-600/50' : 'border-slate-700'}">
+  <h3 class="text-lg font-semibold mb-4 flex items-center gap-2 {hasPending ? 'text-yellow-400' : 'text-slate-500'}">
+    <span class="w-2 h-2 rounded-full {hasPending ? 'bg-yellow-500 animate-pulse' : 'bg-slate-600'}"></span>
     Pending Trust
   </h3>
 

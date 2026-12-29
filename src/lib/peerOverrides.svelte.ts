@@ -8,7 +8,7 @@
  */
 
 import { browser } from '$app/env';
-import type { DeviceType } from '#lib/components/datavis/types.js';
+import type { DeviceType } from 'swisd-core/observability/index.js';
 
 export interface PeerOverride {
 	readonly name?: string;

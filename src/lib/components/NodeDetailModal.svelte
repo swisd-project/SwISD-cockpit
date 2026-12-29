@@ -7,8 +7,8 @@
 6. Copyright (c) 2026 Homahuki GmbH
 -->
 <script lang="ts">
-  import type { TopologyPeerDTO } from '#lib/server/index.js';
-  import type { DeviceType } from '#lib/components/datavis/types.js';
+  import type { TopologyPeerDTO, SwarmTopologyDTO } from '#lib/server/index.js';
+  import type { DeviceType } from 'swisd-core/observability/index.js';
   import { Modal, TextField, Button, StatusPill } from '#lib/components/ui/index.js';
   import { peerOverrideStore } from '#lib/peerOverrides.svelte.js';
 
@@ -24,10 +24,11 @@
   interface Props {
     open: boolean;
     peer: TopologyPeerDTO | null;
+    topology: SwarmTopologyDTO | null;
     onclose: () => void;
   }
 
-  let { open, peer, onclose }: Props = $props();
+  let { open, peer, topology, onclose }: Props = $props();
 
   const deviceOptions: { type: DeviceType; label: string; icon: string }[] = [
     { type: 'raspi', label: 'Raspberry Pi', icon: raspiIcon },
@@ -44,8 +45,10 @@
   let selectedIcon = $state<DeviceType>('unknown');
   let isPinging = $state(false);
   let pingStatus = $state<'idle' | 'success' | 'error'>('idle');
+  let pingMessage = $state('');
   let isRenaming = $state(false);
   let renameStatus = $state<'idle' | 'success' | 'error'>('idle');
+  let role = $state<string | null>(null);
   
   // Guard against the 2-second telemetry poll overwriting the form state
   let lastOpenedPeerId = $state<string | null>(null);
@@ -58,8 +61,35 @@
       selectedIcon = override?.icon ?? peer.deviceType;
       pingStatus = 'idle';
       renameStatus = 'idle';
+      role = null; // the role is refetched below once the modal is open for this peer
     }
   });
+
+  // Role is self-reported via mDNS and lives only in the discovery map, not the topology —
+  // fetch it once on open (DiscoveryPanel is the same pattern), then read it back.
+  $effect(() => {
+    if (!open || !peer) {
+      role = null;
+      return;
+    }
+    void fetch('/api/discovery')
+      .then((res) => (res.ok ? res.json() as Promise<{ nodes: { peerId: string; role: string }[] }> : null))
+      .then((data) => {
+        const found = data?.nodes.find((n) => n.peerId === peer.peerId);
+        role = found?.role && found.role !== 'unknown' ? found.role : null;
+      })
+      .catch(() => { role = null; });
+  });
+
+  // Neighbours are DERIVED: the topology is a flat peer list (no edges). A node cooperates
+  // with the other trusted+online peers.
+  const cooperating = $derived(
+    topology && peer
+      ? topology.peers.filter(
+          (p) => p.peerId !== peer.peerId && p.trustState === 'trusted' && p.presence === 'online',
+        )
+      : [],
+  );
 
   function saveOverrides(): void {
     if (!peer) return;
@@ -102,23 +132,29 @@
     }
   }
 
+  // Bare timestamp for the ping result line: DD.MM.YYYY, HH:MM:SS (local).
+  function formatTimestamp(): string {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
   async function triggerPing(): Promise<void> {
     if (!peer || isPinging) return;
     isPinging = true;
     pingStatus = 'idle';
+    pingMessage = '';
     try {
       const res = await fetch(`/api/peers/${encodeURIComponent(peer.peerId)}/ping`, { method: 'POST' });
-      
-      if (!res.ok) {
-        // Read the actual error text from the server to see exactly why it failed
-        const errText = await res.text();
-        throw new Error(`HTTP ${res.status}: ${errText}`);
-      }
-      
-      pingStatus = 'success';
+      const data = await res.json() as { success: boolean; message?: string; error?: string };
+      const outcome = data.success
+        ? 'OK'
+        : (data.message || data.error || `Ping failed (HTTP ${res.status}).`);
+      pingMessage = `${formatTimestamp()} — ${outcome}`;
+      pingStatus = data.success ? 'success' : 'error';
       setTimeout(() => { pingStatus = 'idle'; }, 2000);
-    } catch (err) {
-      console.error('[NodeDetailModal] Ping failed:', err);
+    } catch {
+      pingMessage = `${formatTimestamp()} — Ping failed (could not reach the BFF).`;
       pingStatus = 'error';
     } finally {
       isPinging = false;
@@ -126,9 +162,11 @@
   }
 </script>
 
-<Modal {open} onclose={onclose} title={peer ? `Node Details: ${peer.peerId.slice(0, 8)}...` : 'Node Details'}>
+<Modal {open} onclose={onclose} width="min(800px, 100%)" hideHeader title={peer ? `Node Details: ${peer.peerId.slice(0, 8)}...` : 'Node Details'}>
   {#if peer}
-    <div class="space-y-4">
+    <div class="grid grid-cols-2 gap-4">
+      <!-- LEFT column: interactive controls -->
+      <div class="space-y-4">
       <div class="space-y-2">
         <TextField
           id="node-custom-name"
@@ -173,25 +211,50 @@
       </div>
 
       <div class="flex items-center justify-between rounded-sm border border-border bg-bg p-3">
-        <div class="flex flex-col">
-          <span class="text-sm font-semibold text-text-1">Manual Liveness Check</span>
-          <span class="text-xs text-text-3">Force an immediate ping to this peer.</span>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="wifi_tethering"
+          onclick={triggerPing}
+          disabled={isPinging}
+        >
+          {isPinging ? 'Pinging...' : 'Ping'}
+        </Button>
+        <span class="text-xs text-text-2">{pingMessage}</span>
+      </div>
+      </div>
+
+      <!-- RIGHT column: read-only inspector -->
+      <div class="space-y-4">
+      <!-- READ-ONLY control inspector: what the cockpit can READ about this node.
+           role is self-reported via mDNS; tasks are a count (no assignment path);
+           neighbours are derived, since the topology is a flat list with no edges. -->
+      <div class="space-y-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-text-2">Control Inspector</div>
+
+        <div class="rounded-sm border border-border bg-bg p-3 font-mono text-xs">
+          <div class="flex justify-between py-1">
+            <span class="text-text-3">Role</span>
+            <span class="text-text-1">{role ? role : 'None — not yet chosen by the node'}</span>
+          </div>
+          <div class="flex justify-between py-1">
+            <span class="text-text-3">Active Tasks</span>
+            <span class="text-text-1">{peer.activeTaskCount ?? '—'}</span>
+          </div>
         </div>
-        <div class="flex items-center gap-2">
-          {#if pingStatus === 'success'}
-            <StatusPill status="live" label="Pinged" />
-          {:else if pingStatus === 'error'}
-            <StatusPill status="warn" label="Failed" />
-          {/if}
-          <Button 
-            variant="secondary" 
-            size="sm" 
-            icon="wifi_tethering" 
-            onclick={triggerPing} 
-            disabled={isPinging}
-          >
-            {isPinging ? 'Pinging...' : 'Ping'}
-          </Button>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-text-2">Direct Neighbours</span>
+          </div>
+          <ul class="neighbour-log" role="log" aria-label="Direct neighbours this node cooperates with">
+            {#each cooperating as n}
+              <li class="flex justify-between py-1">
+                <span class="text-text-1">{n.hostname ?? n.peerId}</span>
+                <StatusPill status="live" label={n.trustState} />
+              </li>
+            {/each}
+          </ul>
         </div>
       </div>
 
@@ -208,6 +271,7 @@
           <span class="text-text-3">Trust State</span>
           <span class="text-text-1 uppercase">{peer.trustState}</span>
         </div>
+      </div>
       </div>
     </div>
 
@@ -263,6 +327,14 @@
     .icon-picker-btn--active .icon-label {
       color: var(--text-1);
       font-weight: 600;
+    }
+    .neighbour-log {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 132px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
     }
   }
 </style>

@@ -9,5 +9,6 @@
 
 export * from './discovery.js';
 export * from './topology.js';
+export * from './swarmGrouping.js';
 export * from './conductorIdentity.js';
 export * from './sessionLock.js';

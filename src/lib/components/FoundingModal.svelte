@@ -10,15 +10,19 @@
   interface Props {
     open: boolean;
     onclose: () => void;
-    onfound: (phrase: string) => void;
+    // bondId is the new bond's stable id, so the overlay can make it the active bond after
+    // the recovery phrase is secured. A found that fails to bond still yields a phrase, so
+    // bondId is optional (an empty string means "no bond to make active").
+    onfound: (phrase: string, bondId: string) => void;
   }
   
   let { open, onclose, onfound }: Props = $props();
   
   let swarmName = $state('');
+  let session = $state('');
   let loading = $state(false);
   let error = $state<string | null>(null);
-  
+
   async function handleFound() {
     if (!swarmName.trim()) return;
     loading = true;
@@ -27,11 +31,11 @@
       const res = await fetch('/api/ownership/found', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ swarmName: swarmName.trim() })
+        body: JSON.stringify({ swarmName: swarmName.trim(), session: session.trim() || undefined })
       });
       if (!res.ok) throw new Error('Founding failed');
-      const data = await res.json() as { recoveryPhrase: string };
-      onfound(data.recoveryPhrase);
+      const data = await res.json() as { recoveryPhrase: string; bondId?: string };
+      onfound(data.recoveryPhrase, data.bondId ?? '');
     } catch (err) {
       error = err instanceof Error ? err.message : 'Unknown error';
     } finally {
@@ -43,6 +47,7 @@
 <Modal {open} onclose={onclose} title="Found Swarm">
   <p class="mb-4">Establish this device as the Keystone and generate the Ownership Ledger. You will be shown a 128-bit recovery phrase exactly once.</p>
   <TextField label="Swarm Name" bind:value={swarmName} placeholder="e.g. Homahuki Prime" />
+  <TextField label="Session" bind:value={session} placeholder="e.g. office (optional)" />
   {#if error}
     <p class="mt-2 text-sm" style="color: var(--danger);">{error}</p>
   {/if}

@@ -58,7 +58,8 @@
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
-      height: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
     }
     .sidebar__section {
       display: flex;

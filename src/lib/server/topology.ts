@@ -7,7 +7,7 @@
  * 6. Copyright (c) 2026 Homahuki GmbH
  */
 
-import type { DeviceType, ModalityCode } from '#lib/components/datavis/types.js';
+import type { DeviceType, ModalityCode } from 'swisd-core/observability/index.js';
 
 export type TopologyTrustState = 'pending' | 'trusted' | 'rejected';
 export type TopologyPresenceState = 'online' | 'offline';
@@ -56,6 +56,10 @@ export interface SwarmTopologyDTO {
   readonly peers: ReadonlyArray<TopologyPeerDTO>;
 }
 
+// The 5-min presence window the discovery map and panels share. Exposed so the
+// manual ping reads liveness through the SAME rule the topology panels do.
+export const PRESENCE_WINDOW_MS = 300_000;
+
 const MIN_LOAD_SCORE = 0;
 const MAX_LOAD_SCORE = 1;
 
@@ -76,6 +80,19 @@ function comparePeerId(a: TopologyPeerDTO, b: TopologyPeerDTO): number {
   if (a.peerId < b.peerId) return -1;
   if (a.peerId > b.peerId) return 1;
   return 0;
+}
+
+// Single source of truth for liveness — the exact rule the topology panels use,
+// so the manual ping can never disagree with a panel about the same node:
+// - Trusted peers are assumed online (prevents false negatives when mDNS is quiet).
+// - Otherwise a peer is online only if mDNS was seen within PRESENCE_WINDOW_MS.
+export function resolvePresence(
+  peer: { readonly trustState: TopologyTrustState; readonly lastSeenAt: number | null },
+  now: number,
+): TopologyPresenceState {
+  const isTrusted = peer.trustState === 'trusted';
+  const hasRecentMdns = peer.lastSeenAt !== null && now - peer.lastSeenAt < PRESENCE_WINDOW_MS;
+  return isTrusted || hasRecentMdns ? 'online' : 'offline';
 }
 
 export function buildSwarmTopology(input: TopologyBuildInput): SwarmTopologyDTO {
@@ -99,13 +116,9 @@ export function buildSwarmTopology(input: TopologyBuildInput): SwarmTopologyDTO 
   const now = input.generatedAt;
   const peers: ReadonlyArray<TopologyPeerDTO> = [...deduped.values()]
     .map((peer): TopologyPeerDTO => {
-      // Determine liveness:
-      // - Trusted peers are assumed online (prevents false negatives when mDNS is quiet).
-      // - Pending peers must have recent mDNS activity (< 60s) to be considered online.
-      const isTrusted = peer.trustState === 'trusted';
-      const hasRecentMdns = peer.lastSeenAt !== null && (now - peer.lastSeenAt) < 60_000;
-      const isOnline = isTrusted || hasRecentMdns;
-      const presence: TopologyPresenceState = isOnline ? 'online' : 'offline';
+      // Liveness is decided by the shared rule — the manual ping reuses the same
+      // resolvePresence() so it can never contradict a panel about this node.
+      const presence: TopologyPresenceState = resolvePresence(peer, now);
 
       return {
         peerId: peer.peerId,

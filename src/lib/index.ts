@@ -6,3 +6,4 @@
 export { THEMES, THEME_IDS, regimeOf, isThemeId } from './theme';
 export type { ThemeId, ThemeDescriptor, Regime } from './theme';
 export { themeStore } from './theme.svelte';
+export { sessionStore } from './session.svelte';

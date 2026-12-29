@@ -8,44 +8,84 @@
 -->
 <script lang="ts">
   import type { SwarmSnapshot } from 'swisd-core/observability/index.js';
-  import type { SwarmTopologyDTO } from '#lib/server/index.js';
-  import { TopologyCanvas } from '#lib/components/datavis/index.js';
-  import { Badge, Button, Card, EmptyState, Modal, PageShell, Stat, StatusPill, Tabs, type TabDefinition } from '#lib/components/ui/index.js';
+  import type { SwarmTopologyDTO, SessionGroupDTO } from '#lib/server/index.js';
+  import { Button, Card, EmptyState, PageShell, Select, Stat } from '#lib/components/ui/index.js';
   import DiscoveryPanel from '#lib/components/DiscoveryPanel.svelte';
   import PendingTrustPanel from '#lib/components/PendingTrustPanel.svelte';
-  import StageView from '#lib/components/StageView.svelte';
-  import EngineRoomView from '#lib/components/EngineRoomView.svelte';
   import SwarmSidebar from '#lib/components/SwarmSidebar.svelte';
   import FoundingModal from '#lib/components/FoundingModal.svelte';
+  import RenameSessionModal from '#lib/components/RenameSessionModal.svelte';
   import RecoveryPhraseDisplay from '#lib/components/RecoveryPhraseDisplay.svelte';
   import NodeDetailModal from '#lib/components/NodeDetailModal.svelte';
-  
+
   let snapshot = $state<SwarmSnapshot | null>(null);
   let topology = $state<SwarmTopologyDTO | null>(null);
   let selectedPeerId = $state<string | null>(null);
   let telemetryError = $state<string | null>(null);
-  let activeTab = $state<'stage' | 'engine'>('stage');
-  
+
+  // Multi-bond cockpit: the login dropdown is the multi-bond chooser (sessionStore); the
+  // dashboard shows the PRIMARY bond's swarm/peer topology. It groups the discovered peers by
+  // session -> swarm and lets the user switch between the primary bond's swarms. Swarm
+  // identity comes from the wire (/api/swarms), relabelled to the primary bond's session.
+  let swarmCatalog = $state<SessionGroupDTO[]>([]);
+  // '' = no explicit pick, so activeSwarm falls back to the first swarm in the active session.
+  let selectedSwarmId = $state('');
+
   // Sovereignty State
   let isBonded = $state(false);
   let setupOpen = $state(false);
+  let renameOpen = $state(false);
   let recoveryPhrase = $state<string | null>(null);
+  // The bond's current session name (from /api/ownership/status) — prefills the rename modal.
+  let currentSession = $state('unknown');
 
-  const isGenesis = $derived(
-    topology !== null && topology.peers.length === 0 && !telemetryError
+  // The cockpit IS the conductor — it is always present. "No peers discovered yet" is a
+  // swarmless state (no swarm to join), NOT "no node / waiting to boot". Greying out as
+  // "Searching for swarm…" was the conflation: it hid a present-but-swarmless cockpit.
+  const isGenesis = $derived(false);
+
+  // The dashboard shows the PRIMARY bond's swarm/peer topology: the discovery fold relabels
+  // 'unknown' peers to one bond (the primary), so it can't attribute peers to a picked
+  // non-primary bond. currentSession is the primary bond's session (from /api/ownership/status),
+  // so matching by it keeps the topology honest. The login dropdown is the multi-bond chooser.
+  const activeSession = $derived(
+    swarmCatalog.find((s) => s.session === currentSession) ?? swarmCatalog[0] ?? null,
   );
-
-  const tabDefinitions: ReadonlyArray<TabDefinition> = [
-    { id: 'stage', label: 'Stage' },
-    { id: 'engine', label: 'Engine Room' },
-  ];
+  // The selected swarm falls back to the first in the active session (so a fresh cockpit
+  // shows something) and to null when the session has no swarms yet.
+  const activeSwarm = $derived(
+    activeSession?.swarms.find((w) => w.swarmId === selectedSwarmId) ?? activeSession?.swarms[0] ?? null,
+  );
+  // The switcher options are the active session's swarms; the label shows the advertised
+  // swarm name (or "Nameless" for a swarm that advertises none).
+  const swarmOptions = $derived(
+    (activeSession?.swarms ?? []).map((w) => ({
+      value: w.swarmId,
+      label: w.swarmName === 'unknown' ? 'Nameless' : w.swarmName,
+    })),
+  );
+  // The discovery view and the stats card scope to the SELECTED swarm: the topology carries
+  // every peer, so filtering by the active swarm's advertised peerIds keeps both consistent.
+  const activeSwarmPeerIds = $derived(
+    new Set((activeSwarm?.peers ?? []).map((p) => p.peerId)),
+  );
+  const activeSwarmPeers = $derived(
+    (topology?.peers ?? []).filter((p) => activeSwarmPeerIds.has(p.peerId)),
+  );
+  const activeSwarmSize = $derived(
+    activeSwarmPeers.filter((p) => p.trustState === 'trusted' && p.presence === 'online').length,
+  );
+  const activeGhostCount = $derived(
+    activeSwarmPeers.filter((p) => p.trustState === 'pending').length,
+  );
 
   async function fetchTelemetry(): Promise<void> {
     try {
-      const [snapRes, topoRes, ownRes] = await Promise.all([
+      const [snapRes, topoRes, ownRes, swarmRes] = await Promise.all([
         fetch('/api/snapshot'),
         fetch('/api/topology'),
-        fetch('/api/ownership/status')
+        fetch('/api/ownership/status'),
+        fetch('/api/swarms')
       ]);
 
       if (!snapRes.ok || !topoRes.ok) {
@@ -54,12 +94,18 @@
 
       snapshot = await snapRes.json() as SwarmSnapshot;
       topology = await topoRes.json() as SwarmTopologyDTO;
-      
-      if (ownRes.ok) {
-        const ownData = await ownRes.json() as { isBonded: boolean };
-        isBonded = ownData.isBonded;
+
+      if (swarmRes.ok) {
+        const swarmData = await swarmRes.json() as { sessions: SessionGroupDTO[] };
+        swarmCatalog = swarmData.sessions;
       }
-      
+
+      if (ownRes.ok) {
+        const ownData = await ownRes.json() as { isBonded: boolean; session: string };
+        isBonded = ownData.isBonded;
+        currentSession = ownData.session ?? 'unknown';
+      }
+
       telemetryError = null;
     } catch (err) {
       telemetryError = err instanceof Error ? err.message : 'Unknown telemetry error';
@@ -74,29 +120,28 @@
 </script>
 
 <PageShell>
-  <header class="mb-8 flex items-center justify-between">
-    <div class="flex items-center gap-4">
-      <h1 class="text-3xl font-bold" style="color: var(--accent);">Conductor Cockpit</h1>
-    </div>
-    <div class="flex items-center gap-2">
-      {#if !isBonded}
-        <Button variant="primary" onclick={() => setupOpen = true}>
-          Found Swarm
-        </Button>
-      {/if}
-    </div>
-  </header>
 
   {#if telemetryError}
     <Card title="Connection Error">
       <p style="color: var(--danger);">{telemetryError}</p>
     </Card>
   {:else if snapshot && topology}
-    <div class="dashboard-grid" class:genesis-inactive={isGenesis}>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Card title="Swarm Overview">
-          <Stat label="Swarm Size" value={topology.swarmSize.toString()} />
-          <Stat label="Pending Trust" value={topology.ghostCount.toString()} />
+    <div class="dashboard-grid flex flex-col gap-6 min-h-0" class:genesis-inactive={isGenesis}>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {#snippet bondAction()}
+          {#if !isBonded}
+            <Button variant="primary" size="sm" icon="flag" onclick={() => setupOpen = true}>
+              Found Swarm
+            </Button>
+          {:else}
+            <Button variant="primary" size="sm" icon="edit" onclick={() => renameOpen = true}>
+              Rename Session
+            </Button>
+          {/if}
+        {/snippet}
+        <Card title="Swarm Overview" action={bondAction}>
+          <Stat label="Swarm Size" value={activeSwarmSize.toString()} />
+          <Stat label="Pending Trust" value={activeGhostCount.toString()} />
         </Card>
         <Card title="Conductor Load">
           <Stat label="Local Load" value={`${(snapshot.load.loadScore * 100).toFixed(1)}%`} />
@@ -108,31 +153,28 @@
         </Card>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <div class="lg:col-span-2 aspect-square min-h-[400px]">
-          <TopologyCanvas {topology} onPeerClick={(id) => selectedPeerId = id} />
-        </div>
-
-        <div class="space-y-6">
-          <SwarmSidebar
-            peers={topology.peers}
-            events={snapshot.recentEvents}
-            onSelectPeer={(id) => selectedPeerId = id}
-          />
-          <DiscoveryPanel />
-          <PendingTrustPanel />
-        </div>
+      <div class="min-h-0 flex-1 flex flex-col gap-4">
+        {#if swarmOptions.length > 1}
+          <div class="max-w-xs">
+            <Select label="Swarm" bind:value={selectedSwarmId} options={swarmOptions} />
+          </div>
+        {/if}
+        <DiscoveryPanel
+          {topology}
+          swarmName={activeSwarm?.swarmName ?? null}
+          filterPeerIds={activeSwarmPeerIds}
+          onSelectPeer={(id) => selectedPeerId = id}
+        />
       </div>
 
-      <Tabs tabs={tabDefinitions} bind:activeTab>
-        {#snippet content(tabId: string)}
-          {#if tabId === 'stage' && topology}
-            <StageView {topology} />
-          {:else if tabId === 'engine' && snapshot && topology}
-            <EngineRoomView {snapshot} {topology} />
-          {/if}
-        {/snippet}
-      </Tabs>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <SwarmSidebar
+          peers={topology.peers}
+          events={snapshot.recentEvents}
+          onSelectPeer={(id) => selectedPeerId = id}
+        />
+        <PendingTrustPanel />
+      </div>
     </div>
 
     {#if isGenesis}
@@ -151,6 +193,7 @@
   <NodeDetailModal 
     open={selectedPeerId !== null} 
     peer={topology?.peers.find(p => p.peerId === selectedPeerId) ?? null} 
+    topology={topology}
     onclose={() => selectedPeerId = null} 
   />
 
@@ -158,6 +201,18 @@
     open={setupOpen && !recoveryPhrase} 
     onclose={() => setupOpen = false} 
     onfound={(phrase) => { recoveryPhrase = phrase; }} 
+  />
+
+  <RenameSessionModal 
+    open={renameOpen} 
+    session={currentSession} 
+    onclose={() => renameOpen = false} 
+    onrenamed={(next) => {
+      // The bondId (sessionStore) is stable across a rename, so the store is untouched; the
+      // dashboard re-matches the relabelled session via the re-fetched currentSession below.
+      renameOpen = false;
+      void fetchTelemetry();
+    }} 
   />
 
   <RecoveryPhraseDisplay 
@@ -185,7 +240,10 @@
       align-items: center;
       justify-content: center;
       z-index: 50;
-      pointer-events: auto;
+      /* pointer-events: none — the dashboard is already locked by .genesis-inactive's
+         own pointer-events: none; this overlay is a visual "searching…" indicator, not a
+         click gate. (auto here ate every click in the bench, where peers never connect.) */
+      pointer-events: none;
     }
     .genesis-content {
       text-align: center;

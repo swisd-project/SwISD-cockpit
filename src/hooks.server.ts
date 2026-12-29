@@ -25,7 +25,7 @@ import {
 	type DownloadProgress,
 	type ModelManifest
 } from 'swisd-core/models/index.js';
-import { Keystone, BondAnchor, deriveSwarmId } from 'swisd-network/ownership/index.js';
+import { Keystone, BondAnchor } from 'swisd-network/ownership/index.js';
 import { CredentialManager } from 'swisd-core/config/credentials.js';
 import { parsePeerRole } from 'swisd-core/utils';
 import { startCockpitDiscovery } from '#lib/server/discovery.js';
@@ -48,7 +48,14 @@ const keystone = new Keystone({ stateDir });
 await keystone.initialize();
 
 const bondAnchor = new BondAnchor({ stateDir });
-await bondAnchor.initialize();
+try {
+  await bondAnchor.initialize();
+} catch (err: unknown) {
+  // A broken ownership bond must not 500 the whole cockpit (and its session
+  // password gate) — bond failure is loud but recoverable. The node falls back
+  // to the documented 'unbonded = open' default; session access is independent.
+  console.error('[BondAnchor] initialize failed — continuing unbonded:', err);
+}
 
 const conductorIdentity = new ConductorIdentity(stateDir);
 await conductorIdentity.initialize();
@@ -80,12 +87,10 @@ const devSource = createDevObservabilitySource(
 	eventBus
 );
 
-// Swarm self-recognition: derive the cockpit's swarm ID from the founding ledger.
-const cockpitSwarmId = (() => {
-  const ledger = keystone.getLedger();
-  return ledger ? deriveSwarmId(ledger) : undefined;
-})();
-startCockpitDiscovery(trustRegistry, cockpitSwarmId);
+// The bond/keystone stay global — one bond, one cockpit. Swarm identity comes from the wire
+// (each peer's mDNS TXT), not the ledger, so discovery records every peer and swarmGrouping.ts
+// folds them into sessions. No single cockpitSwarmId filter any more.
+startCockpitDiscovery(trustRegistry);
 
 const obsTimer = setInterval(() => devSource.tick(), 5000);
 obsTimer.unref();
@@ -220,10 +225,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 		deliveryRoot
 	});
 
-	// Default-deny: only the session routes are reachable before setup (no password)
-	// or while locked. Everything else — API and pages — 401s until the session is open.
-	const isSessionRoute = event.url.pathname.startsWith('/api/session');
-	if (!isSessionRoute && (sessionLock.isLocked() || !sessionLock.hasPassword())) {
+	// Default-deny on data: API routes 401 until the session is open (set or unlocked).
+	// Page routes are NOT 401'd — they render the layout, whose SessionLockOverlay is
+	// the gate UI; 401-ing the pages would hide the login/setup form and lock the user out.
+	const path = event.url.pathname;
+	// The login dropdown needs the session catalog BEFORE the session unlocks, so the public
+	// catalog route /api/sessions is excepted alongside /api/session. The prefix match covers
+	// both — a load-bearing coincidence (a future rename of either route would break the gate).
+	const isSessionRoute = path.startsWith('/api/session');
+	const isApiRoute = path.startsWith('/api/');
+	if (isApiRoute && !isSessionRoute && (sessionLock.isLocked() || !sessionLock.hasPassword())) {
 		return new Response(JSON.stringify({ error: 'Session locked' }), {
 			status: 401,
 			headers: { 'Content-Type': 'application/json' }
