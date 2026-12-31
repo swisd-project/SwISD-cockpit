@@ -15,4 +15,4 @@
 - Path aliases: `#lib`, `#lib/*`, `#lib/components/ui`, `#lib/components/datavis`.
 - New feature: server endpoint in `src/routes/api/<name>/+server.ts` + logic in `src/lib/server/` + UI component in `src/lib/components/`.
 - Dependency direction: cockpit → network → core (canonical: SwISD-core GOSPEL D-003).
-- Remote: git@github.com:swisd-project/SwISD-cockpit.git — first push pending.
+- Remote: https://github.com/swisd-project/SwISD-cockpit.git — pushed to main (a832b97, in sync with origin/main).

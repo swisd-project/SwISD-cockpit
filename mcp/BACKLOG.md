@@ -15,8 +15,14 @@ State markers (standard §3): `[ ]` open · `[~]` under development · `[x]` don
 
 - [ ] Password-login option (keystone + recovery-phrase fallback covers MVP).
 - [ ] Trust-gossip between cockpit and nodes.
-- [ ] First push to GitHub still pending (remote configured: git@github.com:swisd-project/SwISD-cockpit.git).
+- [x] First push to GitHub done — remote https://github.com/swisd-project/SwISD-cockpit.git, main at a832b97 (in sync with origin/main).
 - [ ] No test suite yet (no test script; bondtest.ts is scratch).
+
+## Shipped work (2026-12, main at a832b97, in sync with origin/main)
+- [x] Restructure to collection paths — repo now at 12_SwISD-collection/SwISD-cockpit; deps to sibling names (0612836).
+- [x] C-1 default-deny gate re-applied in hooks.server.ts; svelte-check 0/0, 22/22 green (f26c5f2).
+- [x] Multi-bond cut: per-bond sessions + new ownership routes + 500 symptom fix (dcf09f7).
+- [x] Layout standard: drop PageShell, add Panel titleAction; Engine Room tidy + nav icon (a832b97).
 
 ## Swarm task I/O (experiment bench)
 - [ ] In-process executor stub + dev bench route to run a task through the envelope without hardware

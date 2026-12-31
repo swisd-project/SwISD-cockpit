@@ -40,5 +40,5 @@
 ├── tsconfig.json / .npmrc / .vscode/
 ├── package.json                       # SvelteKit 3 + Svelte 5, deps: swisd-core + swisd-network (file:../)
 ├── README.md
-└── mcp/                               # this folder (docs, uncommitted)
+└── mcp/                               # this folder (docs, committed)
 ```

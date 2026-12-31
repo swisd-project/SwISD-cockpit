@@ -23,4 +23,4 @@ Domain decisions
 Environment
 
 - SvelteKit + Svelte 5 (runes), adapter-node, Tailwind, Vite; Node 22+. Deps: `swisd-core` + `swisd-network` (`file:../`).
-- Remote: git@github.com:swisd-project/SwISD-cockpit.git — first push pending.
+- Remote: https://github.com/swisd-project/SwISD-cockpit.git — pushed to main (a832b97, in sync with origin/main).

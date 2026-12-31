@@ -61,5 +61,5 @@ After a major change, the agent proposes an update to the relevant document; the
 
 - Password login (keystone + recovery-phrase fallback covers MVP) — BACKLOG.
 - Trust-gossip cockpit ↔ nodes — BACKLOG.
-- First GitHub push still pending — BACKLOG/GUIDE.
+- First GitHub push done — main at a832b97 (in sync with origin/main); see GOSPEL/GUIDE remote line.
 - No test suite yet (bondtest.ts is scratch) — BACKLOG.
