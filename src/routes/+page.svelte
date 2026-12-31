@@ -9,7 +9,7 @@
 <script lang="ts">
   import type { SwarmSnapshot } from 'swisd-core/observability/index.js';
   import type { SwarmTopologyDTO, SessionGroupDTO } from '#lib/server/index.js';
-  import { Button, Card, EmptyState, PageShell, Select, Stat } from '#lib/components/ui/index.js';
+  import { Button, Card, EmptyState, Select, Stat } from '#lib/components/ui/index.js';
   import DiscoveryPanel from '#lib/components/DiscoveryPanel.svelte';
   import PendingTrustPanel from '#lib/components/PendingTrustPanel.svelte';
   import SwarmSidebar from '#lib/components/SwarmSidebar.svelte';
@@ -119,9 +119,7 @@
   });
 </script>
 
-<PageShell>
-
-  {#if telemetryError}
+{#if telemetryError}
     <Card title="Connection Error">
       <p style="color: var(--danger);">{telemetryError}</p>
     </Card>
@@ -220,7 +218,6 @@
     phrase={recoveryPhrase ?? ''} 
     onclose={() => { recoveryPhrase = null; setupOpen = false; void fetchTelemetry(); }} 
   />
-</PageShell>
 
 <style>
   @layer components {

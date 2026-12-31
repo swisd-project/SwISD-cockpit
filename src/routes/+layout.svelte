@@ -123,7 +123,7 @@
         Dashboard
       </a>
       <a href="/engine" class="flex items-center gap-3 rounded-md px-4 py-2 text-text-2 transition-colors hover:bg-surface-2 hover:text-text-1">
-        <Icon name="monitor_speed" size="sm" aria-hidden={true} />
+        <Icon name="speed" size="sm" aria-hidden={true} />
         Engine
       </a>
       <a href="/models" class="flex items-center gap-3 rounded-md px-4 py-2 text-text-2 transition-colors hover:bg-surface-2 hover:text-text-1">

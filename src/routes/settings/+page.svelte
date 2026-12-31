@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import { PageShell, Panel, ThemeToggle, Button, TextField, StatusPill } from '#lib/components/ui';
+  import { Panel, ThemeToggle, Button, TextField, StatusPill } from '#lib/components/ui';
   import { THEMES, themeStore } from '#lib';
   
   let hfToken = $state('');
@@ -48,7 +48,7 @@
   }
 </script>
 
-<PageShell>
+<div class="flex flex-col gap-6">
   <header class="border-b border-border pb-6 pt-2">
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-xl font-bold tracking-tight text-text-1">Settings</h1>
@@ -154,4 +154,4 @@
       {/each}
     </fieldset>
   </Panel>
-</PageShell>
+</div>

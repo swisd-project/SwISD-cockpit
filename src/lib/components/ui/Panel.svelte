@@ -14,6 +14,7 @@
     index?: string;
     title?: string;
     density?: 'default' | 'compact' | 'spacious';
+    titleAction?: Snippet;
     children: Snippet;
   };
 
@@ -21,6 +22,7 @@
     index,
     title,
     density = 'default',
+    titleAction,
     children
   }: Props = $props();
 
@@ -36,11 +38,18 @@
   /* CHAMELEON OVERRIDE: When inside a medium surface (Panel), the field drops to the darkest shade (--bg) for an inset well effect. */
   style="--field-bg: var(--bg);"
 >
-  {#if title}
-    <h2 class="border-b border-border pb-3 font-mono text-xs font-semibold uppercase tracking-widest text-text-2">
-      {#if index}<span class="text-accent">{index}</span> · {/if}
-      {title}
-    </h2>
+  {#if title || titleAction}
+    <div class="flex items-center justify-between border-b border-border pb-3">
+      {#if title}
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-widest text-text-2">
+          {#if index}<span class="text-accent">{index}</span> · {/if}
+          {title}
+        </h2>
+      {/if}
+      {#if titleAction}
+        {@render titleAction()}
+      {/if}
+    </div>
   {/if}
 
   {@render children()}

@@ -79,19 +79,6 @@
 </script>
 
 <div class="space-y-6">
-  <!-- Header with Broadcast Update -->
-  <div class="flex items-center justify-between">
-    <h2 class="text-xl font-bold text-text-1">Engine Room</h2>
-    <Button 
-      variant="secondary" 
-      icon="system_update" 
-      onclick={() => openUpdateModal('all')}
-      disabled={topology.peers.length === 0}
-    >
-      Update All Nodes
-    </Button>
-  </div>
-
   <!-- Telemetry Cards -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
     <Card title="Conductor Load">
@@ -109,7 +96,17 @@
   </div>
 
   <!-- Node List with Per-Node Update -->
-  <Panel index="01" title="Swarm Nodes">
+  {#snippet titleAction()}
+    <Button
+      variant="secondary"
+      icon="system_update"
+      onclick={() => openUpdateModal('all')}
+      disabled={topology.peers.length === 0}
+    >
+      Update All Nodes
+    </Button>
+  {/snippet}
+  <Panel index="01" title="Swarm Nodes" {titleAction}>
     {#if topology.peers.length === 0}
       <p class="text-sm text-text-3">No nodes discovered yet.</p>
     {:else}

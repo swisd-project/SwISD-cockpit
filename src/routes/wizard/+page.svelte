@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import { Button, Card, PageShell } from '#lib/components/ui/index.js';
+  import { Button, Card } from '#lib/components/ui/index.js';
 
   let { data } = $props();
 
@@ -59,8 +59,7 @@
 
 <svelte:window onmessage={onMessage} />
 
-<PageShell>
-  <header class="mb-8 flex items-center justify-between">
+<header class="mb-8 flex items-center justify-between">
     <div class="flex items-center gap-4">
       <h1 class="text-3xl font-bold" style="color: var(--accent);">Wizard Bench</h1>
     </div>
@@ -119,4 +118,3 @@
       </ul>
     </Card>
   </div>
-</PageShell>
